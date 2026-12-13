@@ -9,12 +9,28 @@ export function usePregunta(preguntaId=1) {
     const {  id, pregunta, respuesta, ...opciones} = preguntaMap
 
     useEffect(() => {
+        let isMounted = true;
         setIsSelected(false);
         setCorrecta(false);
-        getPregunta(preguntaId).then((value) => {
-          setPregunta(value);
-          setIsLoading(false);
-        });
+        getPregunta(preguntaId)
+          .then((value) => {
+            if (!isMounted) return;
+            if (value) {
+              setPregunta(value);
+            }
+            setIsLoading(false);
+          })
+          .catch((error) => {
+            if (__DEV__) {
+              console.warn(error);
+            }
+            if (isMounted) {
+              setIsLoading(false);
+            }
+          });
+        return () => {
+          isMounted = false;
+        };
       }, [preguntaId]);
 
     return {  id, pregunta, respuesta, opciones ,setPregunta};

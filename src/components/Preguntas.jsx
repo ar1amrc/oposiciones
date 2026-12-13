@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Vibration,
   ToastAndroid,
+  Platform,
 } from "react-native";
 import StyledText from "./StyledText";
 import Opcion from "./Opcion";
@@ -14,7 +15,7 @@ import theme from "../theme";
 import { getPregunta } from "../database/db";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import { UserContext } from "../context/user";
-import { badText, goodText, randomNumber, random_text } from "../utils";
+import { badText, goodText, randomNumber, random_text, total } from "../utils";
 
 const initialState = { isLoading: true, isPressed: false, isSelected: false };
 
@@ -25,20 +26,38 @@ const Preguntas = () => {
   const navigation = useNavigation();
 
   const { isLoading, isSelected, isPressed } = states;
-  const {
-    params: { preguntaId },
-  } = useRoute();
+  const { params } = useRoute();
+  const preguntaId = params?.preguntaId ?? 1;
 
   useEffect(() => {
-    getPregunta(preguntaId).then((value) => {
-      setPregunta(value);
-      const newState = {
-        isLoading: false,
-        isPressed: false,
-        isSelected: false,
-      };
-      setStates(newState);
-    });
+    let isMounted = true;
+    const parsedId = Number(preguntaId);
+    const safeId =
+      Number.isInteger(parsedId) && parsedId >= 1 && parsedId <= total
+        ? parsedId
+        : 1;
+
+    getPregunta(safeId)
+      .then((value) => {
+        if (!isMounted) return;
+        setPregunta(value ?? null);
+        setStates({
+          isLoading: false,
+          isPressed: false,
+          isSelected: false,
+        });
+      })
+      .catch((error) => {
+        if (__DEV__) {
+          console.warn(error);
+        }
+        if (!isMounted) return;
+        setStates((prev) => ({ ...prev, isLoading: false }));
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, [preguntaId]);
 
   const add = (key) => {
@@ -47,24 +66,28 @@ const Preguntas = () => {
   };
 
   const press = () => {
-    if (!isSelected) return;
+    if (!isSelected || !pregunta) return;
     const newState = { ...states, isPressed: true };
     setStates(newState);
-    const correcta = pregunta.respuesta.toUpperCase() == isSelected
- 
-    if(user.notificaciones)
-      correcta ? ToastAndroid.showWithGravity(
-        random_text(goodText),
-        ToastAndroid.SHORT,
-        ToastAndroid.TOP,
-      ) : ToastAndroid.showWithGravity(
-        random_text(badText),
-        ToastAndroid.SHORT,
-        ToastAndroid.TOP,
-      );
-    if(user.vibraciones) 
+    const correcta = pregunta.respuesta.toUpperCase() == isSelected;
+
+    if (Platform.OS === "android" && user?.notificaciones) {
+      correcta
+        ? ToastAndroid.showWithGravity(
+            random_text(goodText),
+            ToastAndroid.SHORT,
+            ToastAndroid.TOP
+          )
+        : ToastAndroid.showWithGravity(
+            random_text(badText),
+            ToastAndroid.SHORT,
+            ToastAndroid.TOP
+          );
+    }
+    if (user?.vibraciones) {
       correcta ? Vibration.vibrate(350) : Vibration.vibrate(700);
-      
+    }
+
     updateStatsUser(correcta);
   };
 
@@ -79,14 +102,14 @@ const Preguntas = () => {
   };
 
   const next = () => {
-    let pp = user.random ? randomNumber() : pregunta.id + 1;
-    if (pp > 540) pp = 1;
+    let pp = user?.random ? randomNumber() : pregunta.id + 1;
+    if (pp > total || pp < 1) pp = 1;
     navigation.navigate("Main", { preguntaId: pp });
   };
 
   return (
     <View style={styles.margin}>
-      {isLoading ? (
+      {isLoading || !pregunta ? (
         <View style={{ flex: 1, justifyContent: "center" }}>
           <ActivityIndicator size="large" />
         </View>
