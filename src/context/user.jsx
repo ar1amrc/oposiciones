@@ -9,7 +9,14 @@ async function fetchUsers() {
 }
 
 const initialState = {
-  data: false,
+  id: 1,
+  nombre: "",
+  correctas: 0,
+  fallidas: 0,
+  porciento: "0",
+  random: 0,
+  notificaciones: 1,
+  vibraciones: 1,
 };
 
 const loadUser = async () => {
@@ -17,7 +24,10 @@ const loadUser = async () => {
     const user = await fetchUsers();
     return user;
   } catch (error) {
-    console.log(error);
+    if (__DEV__) {
+      console.warn(error);
+    }
+    return null;
   }
 };
 
@@ -27,15 +37,18 @@ const reducer = (state, action) => {
   const { type, payload } = action;
   switch (type) {
     case "GET_USER": {
-      return payload;
+      return payload || state;
     }
     case "UPDATE_STATS": {
-      const correctas = payload ? state.correctas + 1 : state.correctas;
-      const fallidas = payload ? state.fallidas : state.fallidas + 1;
-      const porciento = (correctas * 100) / (correctas + fallidas);
+      const prevCorrectas = Number(state.correctas) || 0;
+      const prevFallidas = Number(state.fallidas) || 0;
+      const correctas = payload ? prevCorrectas + 1 : prevCorrectas;
+      const fallidas = payload ? prevFallidas : prevFallidas + 1;
+      const totalAnswered = correctas + fallidas;
+      const porciento = totalAnswered > 0 ? (correctas * 100) / totalAnswered : 0;
 
       updateStatsUser(correctas, fallidas, porciento);
-      
+
       const newState = {
         ...state,
         correctas: correctas,
@@ -51,23 +64,27 @@ const reducer = (state, action) => {
       return newState;
     }
     case "UPDATE_RANDOM": {
-      const newState = { ...state, random: payload };
-      updateRandomUser(payload);
+      const safeRandom = payload ? 1 : 0;
+      const newState = { ...state, random: safeRandom };
+      updateRandomUser(safeRandom);
       return newState;
     }
     case "UPDATE_NOTIFY": {
-      const newState = { ...state, notificaciones: payload };
-      updateNoticifacionesUser(payload);
+      const safeNotify = payload ? 1 : 0;
+      const newState = { ...state, notificaciones: safeNotify };
+      updateNoticifacionesUser(safeNotify);
       return newState;
     }
     case "UPDATE_VIBRATE": {
-      const newState = { ...state, vibraciones: payload };
-      updateVibracionesUser(payload);
+      const safeVibrate = payload ? 1 : 0;
+      const newState = { ...state, vibraciones: safeVibrate };
+      updateVibracionesUser(safeVibrate);
       return newState;
     }
     case "UPDATE_NAME": {
-      updateNameUser(payload);
-      const newState = { ...state, nombre: payload };
+      const safeName = String(payload ?? "").trim().slice(0, 50);
+      updateNameUser(safeName);
+      const newState = { ...state, nombre: safeName };
       return newState;
     }
   }
@@ -90,11 +107,17 @@ export const Provider = ({ children }) => {
     dispatch({ type: "UPDATE_VIBRATE", payload: vibrate });
 
   useEffect(() => {
+    let isMounted = true;
     async function fetchData() {
       const profileData = await loadUser();
-      dispatch({ type: "GET_USER", payload: profileData });
+      if (isMounted && profileData) {
+        dispatch({ type: "GET_USER", payload: profileData });
+      }
     }
     fetchData();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   return (

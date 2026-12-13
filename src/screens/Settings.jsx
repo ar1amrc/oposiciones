@@ -12,7 +12,6 @@ const Settings = () => {
   const {
     state: user
   } = useContext(UserContext);
-  console.log(user);
   if (user)
     return (
       <View style={styles.container}>

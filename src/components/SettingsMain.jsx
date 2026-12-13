@@ -13,6 +13,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import StyledText from "../components/StyledText";
 import { UserContext } from "../context/user";
+import { total } from "../utils";
 
 function SettingsMain() {
   const {
@@ -20,9 +21,9 @@ function SettingsMain() {
     updateRandomUser,
     updateNameUser,
   } = useContext(UserContext);
-  const [currentName, setCurrentName] = useState(user.nombre);
+  const [currentName, setCurrentName] = useState(user?.nombre ?? "");
   const [edit, setEdit] = useState(false);
-  const [isEnabled, setIsEnabled] = useState(user.random == 1 ? true : false);
+  const [isEnabled, setIsEnabled] = useState(user?.random == 1);
 
   const navigation = useNavigation();
 
@@ -32,16 +33,22 @@ function SettingsMain() {
   };
 
   const update = () => {
-    updateNameUser(currentName);
+    const safeName = String(currentName ?? "").trim().slice(0, 50);
+    setCurrentName(safeName);
+    updateNameUser(safeName);
     setEdit(!edit);
   };
 
   const navigate = (event) => {
-    const page = Number(event.replace(/\D/gm, ""));
+    const digits = String(event ?? "").replace(/\D/gm, "");
+    if (!digits) return;
+    const page = Number(digits);
 
-    if (page > 540)
-      Alert.alert("Pregunta inválida", "Solo existen 400 preguntas");
-    else navigation.navigate("Main", { preguntaId: page });
+    if (!Number.isInteger(page) || page < 1 || page > total) {
+      Alert.alert("Pregunta inválida", `Solo existen preguntas entre 1 y ${total}`);
+    } else {
+      navigation.navigate("Main", { preguntaId: page });
+    }
   };
 
   return (
@@ -57,6 +64,7 @@ function SettingsMain() {
           <TextInput
             value={currentName}
             placeholder="Usuario"
+            maxLength={50}
             onChangeText={setCurrentName}
             onEndEditing={update}
             style={styles.textInput}

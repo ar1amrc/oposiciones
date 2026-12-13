@@ -14,11 +14,13 @@ export default function App() {
         try {
           await createDatabase();
         } catch (e) {
-          warn.log(e);
+          if (__DEV__) {
+            console.warn(e);
+          }
         } finally {
           // Tell the application to render
           setAppIsReady(true);
-          await SplashScreen.hideAsync();
+          await SplashScreen.hideAsync().catch(() => {});
         }
       }
   

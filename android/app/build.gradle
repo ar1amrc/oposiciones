@@ -61,7 +61,7 @@ react {
 /**
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
-def enableProguardInReleaseBuilds = (findProperty('android.enableProguardInReleaseBuilds') ?: false).toBoolean()
+def enableProguardInReleaseBuilds = (findProperty('android.enableProguardInReleaseBuilds') ?: true).toBoolean()
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -98,18 +98,29 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            def storeFileProp = findProperty('OPOSICIONES_UPLOAD_STORE_FILE') ?: System.getenv('OPOSICIONES_UPLOAD_STORE_FILE')
+            if (storeFileProp) {
+                storeFile file(storeFileProp)
+                storePassword (findProperty('OPOSICIONES_UPLOAD_STORE_PASSWORD') ?: System.getenv('OPOSICIONES_UPLOAD_STORE_PASSWORD'))
+                keyAlias (findProperty('OPOSICIONES_UPLOAD_KEY_ALIAS') ?: System.getenv('OPOSICIONES_UPLOAD_KEY_ALIAS'))
+                keyPassword (findProperty('OPOSICIONES_UPLOAD_KEY_PASSWORD') ?: System.getenv('OPOSICIONES_UPLOAD_KEY_PASSWORD'))
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
-            shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false)
+            // Production signing credentials must be supplied via Gradle properties
+            // or environment variables (never use signingConfigs.debug for release).
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
+            shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: true)
             minifyEnabled enableProguardInReleaseBuilds
-            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
 }
