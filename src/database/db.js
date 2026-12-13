@@ -15,94 +15,35 @@ import {
   updateVibracionUserQuery,
 } from "./queries";
 
-function openDatabase() {
-  const DB_NAME = "oposiciones.db";
+const DB_NAME = "oposiciones.db";
+let dbPromise = null;
 
-  const db = SQLite.openDatabase(DB_NAME);
-  return db;
+async function getDb() {
+  if (!dbPromise) {
+    dbPromise = SQLite.openDatabaseAsync(DB_NAME).catch((error) => {
+      dbPromise = null;
+      throw error;
+    });
+  }
+  return dbPromise;
 }
 
-const db = openDatabase();
-
-const createTables = () =>
-  new Promise((resolve, reject) => {
-    db.transaction(
-      (tx) => {
-        tx.executeSql(
-          createPreguntaTable,
-          null,
-          undefined,
-          (_, error) => {
-            if (__DEV__) console.warn(error);
-          }
-        );
-        tx.executeSql(
-          createUserTable,
-          null,
-          undefined,
-          (_, error) => {
-            if (__DEV__) console.warn(error);
-          }
-        );
-      },
-      (error) => reject(error),
-      () => resolve()
-    );
-  });
-
-const insertData = () =>
-  new Promise((resolve, reject) => {
-    db.transaction(
-      (tx) => {
-        tx.executeSql(
-          countPreguntas,
-          null,
-          (_, result) => {
-            if (Number(result.rows._array[0]?.count) === 0) {
-              insertPreguntas.forEach((value) => {
-                tx.executeSql(
-                  value,
-                  null,
-                  undefined,
-                  (_, error) => {
-                    if (__DEV__) console.warn(error);
-                  }
-                );
-              });
-            }
-          },
-          (_, error) => {
-            if (__DEV__) console.warn(error);
-          }
-        );
-        tx.executeSql(
-          countUser,
-          null,
-          (_, result) => {
-            if (Number(result.rows._array[0]?.count) === 0) {
-              tx.executeSql(
-                insertUser,
-                null,
-                undefined,
-                (_, error) => {
-                  if (__DEV__) console.warn(error);
-                }
-              );
-            }
-          },
-          (_, error) => {
-            if (__DEV__) console.warn(error);
-          }
-        );
-      },
-      (error) => reject(error),
-      () => resolve()
-    );
-  });
-
 export const createDatabase = async () => {
-  await createTables();
-  await insertData();
+  const db = await getDb();
+  await db.execAsync(createPreguntaTable);
+  await db.execAsync(createUserTable);
+
+  const preguntasRow = await db.getFirstAsync(countPreguntas);
+  if (Number(preguntasRow?.count) === 0) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(insertPreguntas.join("\n"));
+    });
+  }
+
+  const userRow = await db.getFirstAsync(countUser);
+  if (Number(userRow?.count) === 0) {
+    await db.execAsync(insertUser);
+  }
 };
 
 export const getPregunta = async (id) => {
@@ -110,17 +51,8 @@ export const getPregunta = async (id) => {
   if (!Number.isInteger(safeId) || safeId < 1) {
     return null;
   }
-
-  return new Promise((resolve, reject) => {
-    db.transaction((tx) => {
-      tx.executeSql(
-        getPreguntaQuery,
-        [safeId],
-        (_, results) => resolve(results.rows._array[0] ?? null),
-        (_, error) => reject(error.message)
-      );
-    });
-  });
+  const db = await getDb();
+  return (await db.getFirstAsync(getPreguntaQuery, [safeId])) ?? null;
 };
 
 export const getUser = async (id) => {
@@ -128,88 +60,59 @@ export const getUser = async (id) => {
   if (!Number.isInteger(safeId) || safeId < 1) {
     return null;
   }
-
-  return new Promise((resolve, reject) => {
-    db.transaction((tx) => {
-      tx.executeSql(
-        getUserQuery,
-        [safeId],
-        (_, results) => resolve(results.rows._array[0] ?? null),
-        (_, error) => reject(error.message)
-      );
-    });
-  });
+  const db = await getDb();
+  return (await db.getFirstAsync(getUserQuery, [safeId])) ?? null;
 };
 
-export const updateNameUser = (name) => {
+export const updateNameUser = async (name) => {
   const safeName = String(name ?? "").trim().slice(0, 50);
-  db.transaction((tx) => {
-    tx.executeSql(
-      updateNameUserQuery,
-      [safeName],
-      undefined,
-      (_, error) => {
-        if (__DEV__) console.warn(error.message);
-      }
-    );
-  });
+  try {
+    const db = await getDb();
+    await db.runAsync(updateNameUserQuery, [safeName]);
+  } catch (error) {
+    if (__DEV__) console.warn(error?.message ?? error);
+  }
 };
 
-export const updateRandomUser = (random) => {
+export const updateRandomUser = async (random) => {
   const safeRandom = random ? 1 : 0;
-  db.transaction((tx) => {
-    tx.executeSql(
-      updateRandomUserQuery,
-      [safeRandom],
-      undefined,
-      (_, error) => {
-        if (__DEV__) console.warn(error.message);
-      }
-    );
-  });
+  try {
+    const db = await getDb();
+    await db.runAsync(updateRandomUserQuery, [safeRandom]);
+  } catch (error) {
+    if (__DEV__) console.warn(error?.message ?? error);
+  }
 };
 
-export const updateVibracionesUser = (vibrate) => {
+export const updateVibracionesUser = async (vibrate) => {
   const safeVibrate = vibrate ? 1 : 0;
-  db.transaction((tx) => {
-    tx.executeSql(
-      updateVibracionUserQuery,
-      [safeVibrate],
-      undefined,
-      (_, error) => {
-        if (__DEV__) console.warn(error.message);
-      }
-    );
-  });
+  try {
+    const db = await getDb();
+    await db.runAsync(updateVibracionUserQuery, [safeVibrate]);
+  } catch (error) {
+    if (__DEV__) console.warn(error?.message ?? error);
+  }
 };
 
-export const updateNoticifacionesUser = (notify) => {
+export const updateNoticifacionesUser = async (notify) => {
   const safeNotify = notify ? 1 : 0;
-  db.transaction((tx) => {
-    tx.executeSql(
-      updatNotificacionesUserQuery,
-      [safeNotify],
-      undefined,
-      (_, error) => {
-        if (__DEV__) console.warn(error.message);
-      }
-    );
-  });
+  try {
+    const db = await getDb();
+    await db.runAsync(updatNotificacionesUserQuery, [safeNotify]);
+  } catch (error) {
+    if (__DEV__) console.warn(error?.message ?? error);
+  }
 };
 
-export const updateStatsUser = (correctas, fallidas, porciento) => {
+export const updateStatsUser = async (correctas, fallidas, porciento) => {
   const safeCorrectas = Number.isFinite(Number(correctas)) ? Number(correctas) : 0;
   const safeFallidas = Number.isFinite(Number(fallidas)) ? Number(fallidas) : 0;
   const safePorciento = String(Number.isFinite(Number(porciento)) ? Number(porciento) : 0);
 
-  db.transaction((tx) => {
-    tx.executeSql(
-      updateStatsUserQuery,
-      [safeCorrectas, safeFallidas, safePorciento],
-      undefined,
-      (_, error) => {
-        if (__DEV__) console.warn(error.message);
-      }
-    );
-  });
+  try {
+    const db = await getDb();
+    await db.runAsync(updateStatsUserQuery, [safeCorrectas, safeFallidas, safePorciento]);
+  } catch (error) {
+    if (__DEV__) console.warn(error?.message ?? error);
+  }
 };

@@ -10,11 +10,11 @@ export function usePregunta(preguntaId=1) {
 
     useEffect(() => {
         let isMounted = true;
-        setIsSelected(false);
-        setCorrecta(false);
         getPregunta(preguntaId)
           .then((value) => {
             if (!isMounted) return;
+            setIsSelected(false);
+            setCorrecta(false);
             if (value) {
               setPregunta(value);
             }
