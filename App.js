@@ -5,6 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { Provider } from './src/context/user';
 
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export default function App() {
 
     const [appIsReady, setAppIsReady] = useState(false);
