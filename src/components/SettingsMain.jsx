@@ -1,4 +1,4 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useRef, useState } from "react";
 import {
   Alert,
   Image,
@@ -11,8 +11,9 @@ import {
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
-import StyledText from "../components/StyledText";
+import StyledText from "./StyledText";
 import { UserContext } from "../context/user";
+import theme from "../theme";
 import { total } from "../utils";
 
 function SettingsMain() {
@@ -21,112 +22,155 @@ function SettingsMain() {
     updateRandomUser,
     updateNameUser,
   } = useContext(UserContext);
-  const [currentName, setCurrentName] = useState(user?.nombre ?? "");
+
+  const [draftName, setDraftName] = useState("");
   const [edit, setEdit] = useState(false);
-  const [isEnabled, setIsEnabled] = useState(user?.random == 1);
+  const [pageInput, setPageInput] = useState("");
+  const skipNextEndEditingRef = useRef(false);
 
   const navigation = useNavigation();
+  const isRandomEnabled = user?.random === 1;
+  const displayName = user?.nombre ?? "";
 
   const toggleSwitch = () => {
-    updateRandomUser(!isEnabled ? 1 : 0);
-    setIsEnabled((previousState) => !previousState);
+    updateRandomUser(isRandomEnabled ? 0 : 1);
   };
 
-  const update = () => {
-    const safeName = String(currentName ?? "").trim().slice(0, 50);
-    setCurrentName(safeName);
+  const startEditing = () => {
+    setDraftName(displayName);
+    setEdit(true);
+  };
+
+  const saveName = () => {
+    const safeName = String(draftName ?? "").trim().slice(0, 50);
     updateNameUser(safeName);
-    setEdit(!edit);
+    setEdit(false);
   };
 
-  const navigate = (event) => {
-    const digits = String(event ?? "").replace(/\D/gm, "");
+  const navigateToPage = (rawValue) => {
+    const digits = String(rawValue ?? "").replace(/\D/gm, "");
     if (!digits) return;
     const page = Number(digits);
 
     if (!Number.isInteger(page) || page < 1 || page > total) {
-      Alert.alert("Pregunta inválida", `Solo existen preguntas entre 1 y ${total}`);
-    } else {
-      navigation.navigate("Main", { preguntaId: page });
+      Alert.alert(
+        "Pregunta inválida",
+        `Solo existen preguntas entre 1 y ${total}`
+      );
+      return;
     }
+
+    setPageInput("");
+    navigation.navigate("Main", { preguntaId: page });
+  };
+
+  const handlePageSubmit = () => {
+    skipNextEndEditingRef.current = true;
+    navigateToPage(pageInput);
+  };
+
+  const handlePageEndEditing = (event) => {
+    if (skipNextEndEditingRef.current) {
+      skipNextEndEditingRef.current = false;
+      return;
+    }
+    navigateToPage(event.nativeEvent.text);
   };
 
   return (
     <>
-      <View style={{ alignItems: "center", marginBottom: 50 }}>
+      <View style={styles.avatarContainer}>
         <Image
           source={require("../../assets/istockphoto.jpeg")}
-          style={{ width: 100, height: 100, borderRadius: 100 }}
+          style={styles.avatar}
         />
       </View>
       {edit ? (
-        <View style={styles.nombre}>
+        <View style={styles.row}>
           <TextInput
-            value={currentName}
+            value={draftName}
             placeholder="Usuario"
             maxLength={50}
-            onChangeText={setCurrentName}
-            onEndEditing={update}
+            onChangeText={setDraftName}
+            onSubmitEditing={saveName}
             style={styles.textInput}
+            autoFocus
           />
-          <Pressable onPress={() => update()}>
-            <Feather name="send" size={24} color="black"></Feather>
+          <Pressable onPress={saveName}>
+            <Feather name="send" size={24} color={theme.colors.black} />
           </Pressable>
         </View>
       ) : (
-        <View style={styles.nombre}>
-          <Text> {currentName}</Text>
-          <Pressable onPress={() => setEdit(!edit)}>
-            <Feather name="edit-2" size={24} color="black"></Feather>
+        <View style={styles.row}>
+          <Text>{displayName}</Text>
+          <Pressable onPress={startEditing}>
+            <Feather name="edit-2" size={24} color={theme.colors.black} />
           </Pressable>
         </View>
       )}
 
-      <View style={styles.nombre}>
+      <View style={styles.row}>
         <StyledText fontSize="subheading" fontWeight="bold">
           Orden Aleatorio
         </StyledText>
-        <Switch onValueChange={toggleSwitch} value={isEnabled}></Switch>
+        <Switch onValueChange={toggleSwitch} value={isRandomEnabled} />
       </View>
-      <View style={styles.nombre}>
-        <StyledText
-          fontSize="subheading"
-          fontWeight="bold"
-          color="blue"
-          onPress={(event) => navigation.navigate("Main", { preguntaId: 3 })}
-        >
+
+      <View style={styles.row}>
+        <StyledText fontSize="subheading" fontWeight="bold" color="blue">
           Ir a pregunta:
         </StyledText>
 
         <TextInput
+          value={pageInput}
           placeholder="No."
           keyboardType="numeric"
           maxLength={3}
-          onEndEditing={(event) => navigate(event.nativeEvent.text)}
-          style={{
-            width: 40,
-            borderRadius: 100,
-            textAlign: "center",
-            borderWidth: 1,
-            borderColor: "black",
+          onChangeText={(text) => {
+            skipNextEndEditingRef.current = false;
+            setPageInput(text);
           }}
+          onSubmitEditing={handlePageSubmit}
+          onEndEditing={handlePageEndEditing}
+          style={styles.pageInput}
         />
       </View>
     </>
   );
 }
+
 const styles = StyleSheet.create({
-  nombre: {
+  avatarContainer: {
+    alignItems: "center",
+    marginBottom: 50,
+  },
+  avatar: {
+    width: 100,
+    height: 100,
+    borderRadius: 100,
+  },
+  row: {
     flexDirection: "row",
-    // flex: 1,
     justifyContent: "space-between",
     alignItems: "center",
     padding: 10,
   },
   textInput: {
-    borderRadius: 2,
+    flex: 1,
+    marginRight: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: "gray",
+    borderColor: theme.colors.border,
+  },
+  pageInput: {
+    width: 48,
+    borderRadius: 100,
+    textAlign: "center",
+    borderWidth: 1,
+    borderColor: theme.colors.black,
   },
 });
+
 export default SettingsMain;
