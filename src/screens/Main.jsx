@@ -1,56 +1,69 @@
-import React, { useLayoutEffect } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native"
-import Preguntas from "../components/Preguntas"
+import React, { useContext, useLayoutEffect } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { SimpleLineIcons, Ionicons } from '@expo/vector-icons'
-import { total } from "../utils";
-
+import { SimpleLineIcons, Ionicons } from "@expo/vector-icons";
+import Preguntas from "../components/Preguntas";
+import { UserContext } from "../context/user";
+import { getNextPreguntaId, sanitizePreguntaId } from "../utils";
+import theme from "../theme";
 
 const Main = () => {
-    const navigation = useNavigation();
-    const { params } = useRoute();
-    const rawId = Number(params?.preguntaId);
-    const preguntaId = Number.isInteger(rawId) && rawId >= 1 && rawId <= total ? rawId : 1;
+  const navigation = useNavigation();
+  const { params } = useRoute();
+  const { state: user } = useContext(UserContext);
 
-    useLayoutEffect(() => {
-        let pp = preguntaId >= total ? 1 : preguntaId + 1;
-        navigation.setOptions({
-            headerLeft: () => (
-                <Pressable onPress={() => navigation.navigate('Settings')} style={styles.header}>
-                    <SimpleLineIcons name="settings" size={24} color="black"></SimpleLineIcons>
-                </Pressable>
-            ),
-            
-            headerRight: () => (
+  const preguntaId = sanitizePreguntaId(params?.preguntaId);
+  const isRandom = user?.random === 1;
 
-                <Pressable onPress={() => navigation.navigate('Main', { preguntaId: pp})} style={styles.header}>
-                    <Ionicons name="chevron-forward" size={24} color="black"></Ionicons>
-                </Pressable>
-            ),
-            headerTitle: 'Pregunta #' + preguntaId
-        })
-    }, [preguntaId])
+  useLayoutEffect(() => {
+    const nextPreguntaId = getNextPreguntaId(preguntaId, isRandom);
+    navigation.setOptions({
+      headerLeft: () => (
+        <Pressable
+          onPress={() => navigation.navigate("Settings")}
+          style={styles.header}
+        >
+          <SimpleLineIcons
+            name="settings"
+            size={24}
+            color={theme.colors.black}
+          />
+        </Pressable>
+      ),
+      headerRight: () => (
+        <Pressable
+          onPress={() =>
+            navigation.navigate("Main", { preguntaId: nextPreguntaId })
+          }
+          style={styles.header}
+        >
+          <Ionicons
+            name="chevron-forward"
+            size={24}
+            color={theme.colors.black}
+          />
+        </Pressable>
+      ),
+      headerTitle: "Pregunta #" + preguntaId,
+    });
+  }, [navigation, preguntaId, isRandom]);
 
-    return (
-        <View style={styles.container}>
-            <ScrollView contentContainerStyle={styles.container} >
-                <Preguntas />
-            </ScrollView>
-        </View>
-
-    )
-}
+  return (
+    <View style={styles.container}>
+      <Preguntas />
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#FAE5D3',
-        justifyContent: 'center',
-
-    },
-    header: {
-        marginHorizontal: 15
-    }
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+    justifyContent: "center",
+  },
+  header: {
+    marginHorizontal: 15,
+  },
 });
 
-export default Main
+export default Main;

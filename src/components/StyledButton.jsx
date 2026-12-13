@@ -1,5 +1,7 @@
+import React, { memo } from "react";
 import { View, Pressable, StyleSheet } from "react-native";
 import StyledText from "./StyledText";
+import theme from "../theme";
 
 const StyledButton = ({ text, pressFn }) => {
   return (
@@ -8,7 +10,9 @@ const StyledButton = ({ text, pressFn }) => {
         onPress={pressFn}
         style={({ pressed }) => [
           {
-            backgroundColor: pressed ? "rgb(210, 230, 255)" : "#D3EEF9",
+            backgroundColor: pressed
+              ? theme.colors.buttonPressed
+              : theme.colors.button,
           },
           styles.wrapperCustom,
         ]}
@@ -25,7 +29,7 @@ const styles = StyleSheet.create({
   fixToText: {
     flexDirection: "row",
     justifyContent: "center",
-    marginBottom: 3
+    marginBottom: 3,
   },
   wrapperCustom: {
     alignItems: "center",
@@ -34,8 +38,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 25,
     borderRadius: 10,
     elevation: 5,
-    // backgroundColor: "#FAE5D3",
   },
 });
 
-export default StyledButton;
+export default memo(StyledButton);

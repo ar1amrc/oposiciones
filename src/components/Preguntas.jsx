@@ -1,22 +1,28 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import {
-  View,
-  StyleSheet,
-  ScrollView,
   ActivityIndicator,
-  Vibration,
-  ToastAndroid,
   Platform,
+  ScrollView,
+  StyleSheet,
+  ToastAndroid,
+  Vibration,
+  View,
 } from "react-native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import StyledText from "./StyledText";
 import Opcion from "./Opcion";
 import StyledButton from "./StyledButton";
-import theme from "../theme";
 import { getPregunta } from "../database/db";
-import { useRoute, useNavigation } from "@react-navigation/native";
 import { UserContext } from "../context/user";
-import { badText, goodText, randomNumber, random_text, total } from "../utils";
+import {
+  badText,
+  getNextPreguntaId,
+  goodText,
+  random_text,
+  sanitizePreguntaId,
+} from "../utils";
 
+const OPTION_KEYS = ["a", "b", "c", "d"];
 const initialState = { isLoading: true, isPressed: false, isSelected: false };
 
 const Preguntas = () => {
@@ -24,18 +30,13 @@ const Preguntas = () => {
   const [states, setStates] = useState(initialState);
   const { state: user, updateStatsUser } = useContext(UserContext);
   const navigation = useNavigation();
+  const { params } = useRoute();
 
   const { isLoading, isSelected, isPressed } = states;
-  const { params } = useRoute();
-  const preguntaId = params?.preguntaId ?? 1;
+  const safeId = sanitizePreguntaId(params?.preguntaId);
 
   useEffect(() => {
     let isMounted = true;
-    const parsedId = Number(preguntaId);
-    const safeId =
-      Number.isInteger(parsedId) && parsedId >= 1 && parsedId <= total
-        ? parsedId
-        : 1;
 
     getPregunta(safeId)
       .then((value) => {
@@ -58,155 +59,105 @@ const Preguntas = () => {
     return () => {
       isMounted = false;
     };
-  }, [preguntaId]);
+  }, [safeId]);
 
-  const add = (key) => {
-    const newState = { ...states, isSelected: key };
-    setStates(newState);
-  };
+  const handleSelect = useCallback((key) => {
+    setStates((prev) => ({ ...prev, isSelected: key }));
+  }, []);
 
-  const press = () => {
+  const handlePress = useCallback(() => {
     if (!isSelected || !pregunta) return;
-    const newState = { ...states, isPressed: true };
-    setStates(newState);
-    const correcta = pregunta.respuesta.toUpperCase() == isSelected;
+    setStates((prev) => ({ ...prev, isPressed: true }));
+    const correcta = pregunta.respuesta.toUpperCase() === isSelected;
 
     if (Platform.OS === "android" && user?.notificaciones) {
-      correcta
-        ? ToastAndroid.showWithGravity(
-            random_text(goodText),
-            ToastAndroid.SHORT,
-            ToastAndroid.TOP
-          )
-        : ToastAndroid.showWithGravity(
-            random_text(badText),
-            ToastAndroid.SHORT,
-            ToastAndroid.TOP
-          );
+      const message = correcta ? random_text(goodText) : random_text(badText);
+      ToastAndroid.showWithGravity(message, ToastAndroid.SHORT, ToastAndroid.TOP);
     }
     if (user?.vibraciones) {
-      correcta ? Vibration.vibrate(350) : Vibration.vibrate(700);
+      Vibration.vibrate(correcta ? 350 : 700);
     }
 
     updateStatsUser(correcta);
-  };
+  }, [isSelected, pregunta, updateStatsUser, user?.notificaciones, user?.vibraciones]);
 
-  const color = (key) => {
-    if (key == pregunta.respuesta.toUpperCase()) return styles.ok;
-    if (
-      key != pregunta.respuesta.toUpperCase() &&
-      key.toUpperCase() == isSelected
-    )
-      return styles.wrong;
-    else return styles.white;
-  };
+  const handleNext = useCallback(() => {
+    if (!pregunta) return;
+    const nextPreguntaId = getNextPreguntaId(pregunta.id, user?.random === 1);
+    navigation.navigate("Main", { preguntaId: nextPreguntaId });
+  }, [navigation, pregunta, user?.random]);
 
-  const next = () => {
-    let pp = user?.random ? randomNumber() : pregunta.id + 1;
-    if (pp > total || pp < 1) pp = 1;
-    navigation.navigate("Main", { preguntaId: pp });
+  if (isLoading || !pregunta) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
+
+  const correctAnswer = pregunta.respuesta.toUpperCase();
+  const getOptionStatus = (upperKey) => {
+    if (isPressed) {
+      if (upperKey === correctAnswer) return "ok";
+      if (upperKey === isSelected) return "wrong";
+      return "default";
+    }
+    return upperKey === isSelected ? "selected" : "default";
   };
 
   return (
-    <View style={styles.margin}>
-      {isLoading || !pregunta ? (
-        <View style={{ flex: 1, justifyContent: "center" }}>
-          <ActivityIndicator size="large" />
-        </View>
-      ) : (
-        <ScrollView
-          key={pregunta.id}
-          style={{ marginVertical: 10 }}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={{ marginBottom: 8 }}>
-            <StyledText
-              fontSize="title"
-              fontWeight="bold"
-              style={styles.pregunta}
-            >
-              {pregunta.pregunta}
-            </StyledText>
-          </View>
-          {isPressed ? (
-            <>
-              {Object.entries(pregunta)
-                .slice(2, 6)
-                .map(([keys, value], index) => (
-                  <Opcion
-                    key={index}
-                    llave={keys.toUpperCase()}
-                    opcion={value}
-                    isSelected={isSelected}
-                    add={add}
-                    color={color}
-                    disabled={true}
-                  />
-                ))}
-
-              <StyledButton text={"Siguiente"} pressFn={next} />
-            </>
-          ) : (
-            <>
-              {Object.entries(pregunta)
-                .slice(2, 6)
-                .map(([keys, value], index) => (
-                  <Opcion
-                    key={index}
-                    llave={keys.toUpperCase()}
-                    opcion={value}
-                    isSelected={isSelected}
-                    add={add}
-                  />
-                ))}
-              <StyledButton text={"Comprobar"} pressFn={press} />
-            </>
-          )}
-        </ScrollView>
-      )}
-    </View>
+    <ScrollView
+      key={pregunta.id}
+      style={styles.scroll}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.questionHeader}>
+        <StyledText fontSize="title" fontWeight="bold" style={styles.pregunta}>
+          {pregunta.pregunta}
+        </StyledText>
+      </View>
+      {OPTION_KEYS.map((optionKey) => {
+        const upperKey = optionKey.toUpperCase();
+        return (
+          <Opcion
+            key={optionKey}
+            llave={upperKey}
+            opcion={pregunta[optionKey]}
+            status={getOptionStatus(upperKey)}
+            onSelect={handleSelect}
+            disabled={isPressed}
+          />
+        );
+      })}
+      <StyledButton
+        text={isPressed ? "Siguiente" : "Comprobar"}
+        pressFn={isPressed ? handleNext : handlePress}
+      />
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  margin: {
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
     marginHorizontal: 25,
+  },
+  scroll: {
+    flex: 1,
+    marginHorizontal: 25,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingVertical: 10,
+  },
+  questionHeader: {
+    marginBottom: 8,
   },
   pregunta: {
     marginBottom: 10,
-  },
-  fixToText: {
-    flexDirection: "row",
-    justifyContent: "center",
-  },
-  container: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 14,
-    borderRadius: 21,
-    marginBottom: 10,
-  },
-  texto: {
-    paddingHorizontal: 10,
-  },
-  white: {
-    backgroundColor: theme.colors.lightWhite,
-  },
-  wrong: {
-    backgroundColor: theme.colors.wrong,
-  },
-  ok: {
-    backgroundColor: theme.colors.ok,
-  },
-  selected: {
-    backgroundColor: "#5DADE2",
-  },
-  wrapperCustom: {
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "black",
-    padding: 6,
-    backgroundColor: "#FAE5D3",
   },
 });
 

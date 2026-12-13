@@ -1,73 +1,74 @@
-import React, { useContext, useState } from "react";
+import React, { useContext } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import {
-  Ionicons,
-  MaterialCommunityIcons,
-} from "@expo/vector-icons";
-import StyledText from "../components/StyledText";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import StyledText from "./StyledText";
 import { UserContext } from "../context/user";
+import theme from "../theme";
+
+function TriggerButton({
+  enabled,
+  onPress,
+  label,
+  IconComponent,
+  activeIcon,
+  inactiveIcon,
+}) {
+  return (
+    <View style={styles.item}>
+      <Pressable onPress={onPress}>
+        <IconComponent
+          name={enabled ? activeIcon : inactiveIcon}
+          size={24}
+          color={theme.colors.black}
+        />
+      </Pressable>
+      <StyledText fontSize="subheading" fontWeight="bold">
+        {label}
+      </StyledText>
+    </View>
+  );
+}
 
 function SettingsTriggers() {
   const {
     state: user,
     updateVibracionesUser,
-    updateNotificacionesUser ,
+    updateNotificacionesUser,
   } = useContext(UserContext);
 
-  const toogleNotify = () => {
-    if (user.notificaciones == 1) {
-        updateNotificacionesUser(0);
-    } else {
-        updateNotificacionesUser(1);
-    }
-  }
-  const toogleVibrate = () => {
-    if (user.vibraciones == 1) {
-      updateVibracionesUser(0);
-    } else {
-        updateVibracionesUser(1);
-    }
-  }
+  const isNotificationsEnabled = user?.notificaciones === 1;
+  const isVibrationEnabled = user?.vibraciones === 1;
+
+  const toggleNotify = () => {
+    updateNotificacionesUser(isNotificationsEnabled ? 0 : 1);
+  };
+
+  const toggleVibrate = () => {
+    updateVibracionesUser(isVibrationEnabled ? 0 : 1);
+  };
 
   return (
     <View style={styles.buttons}>
-      <View style={{ alignItems: "center" }}>
-        <Pressable onPress={toogleNotify}>
-          {user.notificaciones == 1 && (
-            <Ionicons name="notifications-outline" size={24} color="black" />
-          )}
-          {user.notificaciones == 0 && (
-            <Ionicons
-              name="notifications-off-outline"
-              size={24}
-              color="black"
-            />
-          )}
-        </Pressable>
-        <StyledText fontSize="subheading" fontWeight="bold">
-          Notificaciones
-        </StyledText>
-      </View>
-      <View style={{ alignItems: "center" }}>
-        <Pressable onPress={toogleVibrate}>
-          {user.vibraciones == 1 && (
-            <MaterialCommunityIcons name="vibrate" size={24} color="black" />
-          )}
-          {user.vibraciones == 0 && (
-            <MaterialCommunityIcons
-              name="vibrate-off"
-              size={24}
-              color="black"
-            />
-          )}
-        </Pressable>
-        <StyledText fontSize="subheading" fontWeight="bold">
-          Vibración
-        </StyledText>
-      </View>
+      <TriggerButton
+        enabled={isNotificationsEnabled}
+        onPress={toggleNotify}
+        label="Notificaciones"
+        IconComponent={Ionicons}
+        activeIcon="notifications-outline"
+        inactiveIcon="notifications-off-outline"
+      />
+      <TriggerButton
+        enabled={isVibrationEnabled}
+        onPress={toggleVibrate}
+        label="Vibración"
+        IconComponent={MaterialCommunityIcons}
+        activeIcon="vibrate"
+        inactiveIcon="vibrate-off"
+      />
     </View>
   );
 }
+
 const styles = StyleSheet.create({
   buttons: {
     flexDirection: "row",
@@ -76,5 +77,9 @@ const styles = StyleSheet.create({
     padding: 10,
     marginTop: 20,
   },
+  item: {
+    alignItems: "center",
+  },
 });
+
 export default SettingsTriggers;
